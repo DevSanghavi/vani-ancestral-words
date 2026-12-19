@@ -1,4 +1,6 @@
-"""VANI — Voices of the Ancestors. Entry point: python console_script.py."""
+"""VANI — Voices of the Ancestors
+Entry point:  python console_script.py   or   python -m app.main
+"""
 import sys
 from pathlib import Path
 
@@ -17,4 +19,14 @@ if __name__ == "__main__":
     print(f"  Data → {config.DATA_DIR}")
     print("  Stop with Ctrl + C")
     print("=" * 54, flush=True)
-    uvicorn.run(app, host=config.HOST, port=config.PORT)
+
+    # CRITICAL FIX: When PyInstaller bundles this as a windowed .exe on
+    # Windows, sys.stderr becomes None. uvicorn's default logging config
+    # calls sys.stderr.isatty() which crashes. Passing log_config=None
+    # skips that entirely — the app still logs but uses simple print output.
+    uvicorn.run(
+        app,
+        host=config.HOST,
+        port=config.PORT,
+        log_config=None,
+    )
