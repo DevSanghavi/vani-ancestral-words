@@ -1,9 +1,25 @@
 /* ---------- VANI · Views (auth, feed, explore, word detail, submit, profile, collections, about, settings, admin) ---------- */
 import { api, esc, state, toast } from "./api.js";
 import {
-    $, $$, avatar, closeSheet, fmtDate, kindBadge, sheet,
-    topbar, vitalityBar, vitalityOf, wordCard, userRow
+    $,
+    $$,
+    avatar,
+    closeSheet,
+    fmtDate,
+    kindBadge,
+    sheet,
+    topbar,
+    vitalityBar,
+    vitalityOf,
+    wordCard,
+    userRow,
 } from "./ui.js";
+
+// views.js cannot import boot() from app.js (circular), so it dispatches
+// an event that app.js listens to. This keeps the module graph one-directional.
+export function bootRefresh() {
+    window.dispatchEvent(new Event("vani:refresh"));
+}
 
 /* ================================================================ AUTH */
 export function viewAuth() {
@@ -45,9 +61,11 @@ export function viewAuth() {
     tabs.forEach((b) =>
         b.addEventListener("click", () => {
             mode = b.dataset.tab;
-            tabs.forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+            tabs.forEach((x) =>
+                x.setAttribute("aria-selected", String(x === b)),
+            );
             $("#nameField").hidden = mode === "login";
-        })
+        }),
     );
 
     $("#authForm").addEventListener("submit", async (e) => {
@@ -57,13 +75,19 @@ export function viewAuth() {
                 username: $("#fUser").value.trim(),
                 password: $("#fPass").value,
             };
-            const res = mode === "login"
-                ? await api("/api/login", { method: "POST", body: payload })
-                : await api("/api/register", { method: "POST", body: { ...payload, kind: "member" } });
+            const res =
+                mode === "login"
+                    ? await api("/api/login", { method: "POST", body: payload })
+                    : await api("/api/register", {
+                          method: "POST",
+                          body: { ...payload, kind: "member" },
+                      });
             state.token = res.access_token;
             localStorage.setItem("vani_token", res.access_token);
-            boot();
-        } catch (err) { toast(err.message, "error"); }
+            bootRefresh();
+        } catch (err) {
+            toast(err.message, "error");
+        }
     });
 }
 
@@ -84,9 +108,11 @@ export async function viewFeed() {
     $$("#feedTabs button").forEach((b) =>
         b.addEventListener("click", () => {
             sort = b.dataset.sort;
-            $$("#feedTabs button").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
+            $$("#feedTabs button").forEach((x) =>
+                x.setAttribute("aria-selected", String(x === b)),
+            );
             load();
-        })
+        }),
     );
 
     async function load() {
@@ -126,24 +152,38 @@ export async function viewExplore(params) {
 
     const { languages, regions } = await api("/api/languages");
     const chips = [
-        ...languages.map((l) => ({ key: "language", value: l.language, label: l.language, count: l.c })),
-        ...regions.map((r) => ({ key: "region", value: r.region, label: "📍 " + r.region, count: r.c })),
+        ...languages.map((l) => ({
+            key: "language",
+            value: l.language,
+            label: l.language,
+            count: l.c,
+        })),
+        ...regions.map((r) => ({
+            key: "region",
+            value: r.region,
+            label: "📍 " + r.region,
+            count: r.c,
+        })),
     ];
     $("#filterChips").innerHTML = chips
-        .map((c) => `
+        .map(
+            (c) => `
     <button class="pill" data-key="${esc(c.key)}" data-value="${esc(c.value)}"
-            aria-pressed="${c.value === language}">${esc(c.label)} (${c.c})</button>`)
+            aria-pressed="${c.value === language}">${esc(c.label)} (${c.c})</button>`,
+        )
         .join("");
 
     $$("#filterChips .pill").forEach((p) =>
         p.addEventListener("click", () => {
             const on = p.getAttribute("aria-pressed") === "true";
-            $$("#filterChips .pill").forEach((x) => x.setAttribute("aria-pressed", "false"));
+            $$("#filterChips .pill").forEach((x) =>
+                x.setAttribute("aria-pressed", "false"),
+            );
             if (!on) p.setAttribute("aria-pressed", "true");
             const next = on ? "" : p.dataset.value;
             const key = p.dataset.key;
             location.hash = `#/explore?${key}=${encodeURIComponent(next)}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
-        })
+        }),
     );
 
     $("#searchForm").addEventListener("submit", (e) => {
@@ -195,7 +235,14 @@ export async function viewWord(params) {
     <div class="wcard__chips">
       ${w.language ? `<span class="chip chip--lang">${esc(w.language)}</span>` : ""}
       ${w.region ? `<span class="chip chip--region">${esc(w.region)}</span>` : ""}
-      ${w.tags ? w.tags.split(",").map((t) => `<span class="chip">${esc(t.trim())}</span>`).join("") : ""}
+      ${
+          w.tags
+              ? w.tags
+                    .split(",")
+                    .map((t) => `<span class="chip">${esc(t.trim())}</span>`)
+                    .join("")
+              : ""
+      }
     </div>
 
     ${vitalityBar(w)}
@@ -230,11 +277,15 @@ export async function viewWord(params) {
 
     const memories = await api(`/api/words/${id}/memories`);
     $("#memoryList").innerHTML = memories.length
-        ? memories.map((m) => `
+        ? memories
+              .map(
+                  (m) => `
         <div class="card" style="padding:14px">
           <p style="margin:0">${esc(m.text)}</p>
           <small class="mono">— @${esc(m.username)} · ${fmtDate(m.created_at)}</small>
-        </div>`).join("")
+        </div>`,
+              )
+              .join("")
         : `<div class="empty"><p>No memories yet. Be the first to record one.</p></div>`;
 
     bindCards($("#view"));
@@ -247,14 +298,20 @@ export async function viewWord(params) {
             });
             toast("Memory recorded 🕯️");
             viewWord(params);
-        } catch (err) { toast(err.message, "error"); }
+        } catch (err) {
+            toast(err.message, "error");
+        }
     });
 }
 
 /* ================================================================ SUBMIT */
 export function viewSubmit() {
-    if (!state.me) { location.hash = "#/feed"; return; }
-    sheet(`
+    if (!state.me) {
+        location.hash = "#/feed";
+        return;
+    }
+    sheet(
+        `
     <h2 class="sheet__title">Add an ancestral word</h2>
     <p class="sheet__sub">Write it the way it is actually spoken. Then write it the way
       outsiders would read it. Both matter equally.</p>
@@ -302,32 +359,38 @@ export function viewSubmit() {
         <button type="button" class="btn btn--ghost" id="cancel">Cancel</button>
         <button type="submit" class="btn btn--primary">Post the word</button>
       </div>
-    </form>`, "Add a word");
+    </form>`,
+        "Add a word",
+    );
 
     $("#cancel").addEventListener("click", closeSheet);
     $("#wordForm").addEventListener("submit", async (e) => {
         e.preventDefault();
         try {
-            const id = (await api("/api/words", {
-                method: "POST",
-                body: {
-                    native_word: $("#wNative").value.trim(),
-                    native_script: $("#wScript").value.trim(),
-                    transliteration: $("#wTrans").value.trim(),
-                    meaning_english: $("#wMeaningEn").value.trim(),
-                    meaning_native: $("#wMeaningNa").value.trim(),
-                    origin_note: $("#wOrigin").value.trim(),
-                    usage_context: $("#wCtx").value.trim(),
-                    language: $("#wLang").value.trim(),
-                    region: $("#wRegion").value.trim(),
-                    tags: $("#wTags").value.trim(),
-                    script: $("#wScriptCode").value,
-                },
-            })).id;
+            const id = (
+                await api("/api/words", {
+                    method: "POST",
+                    body: {
+                        native_word: $("#wNative").value.trim(),
+                        native_script: $("#wScript").value.trim(),
+                        transliteration: $("#wTrans").value.trim(),
+                        meaning_english: $("#wMeaningEn").value.trim(),
+                        meaning_native: $("#wMeaningNa").value.trim(),
+                        origin_note: $("#wOrigin").value.trim(),
+                        usage_context: $("#wCtx").value.trim(),
+                        language: $("#wLang").value.trim(),
+                        region: $("#wRegion").value.trim(),
+                        tags: $("#wTags").value.trim(),
+                        script: $("#wScriptCode").value,
+                    },
+                })
+            ).id;
             closeSheet();
             toast("Word posted — thank you for saving it 🕯️");
             location.hash = `#/word?id=${id}`;
-        } catch (err) { toast(err.message, "error"); }
+        } catch (err) {
+            toast(err.message, "error");
+        }
     });
 }
 
@@ -363,7 +426,10 @@ export async function viewProfile(params) {
 
 /* ================================================================ COLLECTIONS */
 export async function viewCollections() {
-    if (!state.me) { location.hash = "#/feed"; return; }
+    if (!state.me) {
+        location.hash = "#/feed";
+        return;
+    }
     const list = await api("/api/collections");
     $("#view").innerHTML = `
     <h1 class="page-title">Your collections</h1>
@@ -379,13 +445,18 @@ export async function viewCollections() {
 
     $("#colForm").addEventListener("submit", async (e) => {
         e.preventDefault();
-        const c = await api("/api/collections", { method: "POST", body: { name: $("#cName").value } });
+        const c = await api("/api/collections", {
+            method: "POST",
+            body: { name: $("#cName").value },
+        });
         toast("Collection created");
         viewCollections();
     });
 
     $("#colList").innerHTML = list.length
-        ? list.map((c) => `
+        ? list
+              .map(
+                  (c) => `
     <div class="card" data-col="${c.id}">
       <div class="row">
         <b>${esc(c.name)}</b>
@@ -395,19 +466,25 @@ export async function viewCollections() {
       <p class="mono">${esc(c.description || "")}</p>
       <div class="word-list" data-words="${c.id}"></div>
       <button class="btn btn--small btn--ghost" data-add-col="${c.id}">+ Add a word</button>
-    </div>`).join("")
+    </div>`,
+              )
+              .join("")
         : `<div class="card empty"><div class="empty__glyph">🗀</div>
        <h3>No collections yet</h3><p>Group words the way your family grouped them.</p></div>`;
 
     for (const c of list) {
         const words = await api(`/api/collections/${c.id}`);
         $(`[data-words="${c.id}"]`).innerHTML = words.words.length
-            ? words.words.map((w) => `
+            ? words.words
+                  .map(
+                      (w) => `
           <div class="word-row">
             <b>${esc(w.native_word)}</b>
             <span class="mono">/${esc(w.transliteration)}/</span>
             <span>${esc(w.meaning_english)}</span>
-          </div>`).join("")
+          </div>`,
+                  )
+                  .join("")
             : `<p class="mono">No words in this collection yet.</p>`;
     }
 
@@ -416,18 +493,25 @@ export async function viewCollections() {
             const id = btn.dataset.addCol;
             const q = prompt("Paste a word URL or ID:");
             if (!q) return;
-            const wid = q.includes("id=") ? new URLSearchParams(q.split("?")[1]).get("id") : q;
-            await api(`/api/collections/${id}/words`, { method: "POST", body: { word_id: Number(wid) } });
+            const wid = q.includes("id=")
+                ? new URLSearchParams(q.split("?")[1]).get("id")
+                : q;
+            await api(`/api/collections/${id}/words`, {
+                method: "POST",
+                body: { word_id: Number(wid) },
+            });
             viewCollections();
-        })
+        }),
     );
 
     $$("[data-del-col]").forEach((btn) =>
         btn.addEventListener("click", async () => {
             if (!confirm("Remove this collection?")) return;
-            await api(`/api/collections/${btn.dataset.delCol}`, { method: "DELETE" });
+            await api(`/api/collections/${btn.dataset.delCol}`, {
+                method: "DELETE",
+            });
             viewCollections();
-        })
+        }),
     );
 }
 
@@ -530,7 +614,7 @@ export async function viewSettings() {
             },
         });
         toast("Saved");
-        boot();
+        bootRefresh();
     });
 
     $("#exportBtn").addEventListener("click", async () => {
@@ -546,7 +630,7 @@ export async function viewSettings() {
         state.token = "";
         localStorage.removeItem("vani_token");
         state.me = null;
-        boot();
+        bootRefresh();
     });
 }
 
@@ -574,13 +658,16 @@ export async function viewAdmin() {
 
     const rows = await api("/api/admin/words");
     $("#adminList").innerHTML = rows
-        .map((w) => `
+        .map(
+            (w) => `
     <div class="card admin-row" data-id="${w.id}">
       <b>${esc(w.native_word)}</b>
       <span class="mono">${esc(w.transliteration)}</span>
       <span>vitality ${w.vitality}</span>
       <button class="btn btn--small btn--primary" data-feature="${w.id}">★ Feature</button>
-    </div>`).join("");
+    </div>`,
+        )
+        .join("");
 
     $$("[data-feature]").forEach((b) =>
         b.addEventListener("click", async () => {
@@ -589,7 +676,7 @@ export async function viewAdmin() {
                 body: { featured: true },
             });
             viewAdmin();
-        })
+        }),
     );
 }
 
@@ -603,16 +690,26 @@ export function bindCards(root) {
             const cur = Number(btn.getAttribute("aria-pressed")) || 0;
             const next = cur === value ? 0 : value;
             try {
-                await api(`/api/words/${card.dataset.id}/vote`, { method: "POST", body: { value: next } });
+                await api(`/api/words/${card.dataset.id}/vote`, {
+                    method: "POST",
+                    body: { value: next },
+                });
                 const w = await api(`/api/words/${card.dataset.id}`);
                 const fresh = wordCard(w);
                 const tmp = document.createElement("div");
                 tmp.innerHTML = fresh;
                 card.replaceWith(tmp.firstElementChild);
-                toast(next === 1 ? "Thread added — the cloth gets stronger"
-                    : next === -1 ? "Thread removed" : "Vote withdrawn");
-            } catch (err) { toast(err.message, "error"); }
-        })
+                toast(
+                    next === 1
+                        ? "Thread added — the cloth gets stronger"
+                        : next === -1
+                          ? "Thread removed"
+                          : "Vote withdrawn",
+                );
+            } catch (err) {
+                toast(err.message, "error");
+            }
+        }),
     );
 
     $$("[data-like]", root).forEach((btn) =>
@@ -620,13 +717,17 @@ export function bindCards(root) {
             e.preventDefault();
             const card = btn.closest("[data-id]");
             try {
-                await api(`/api/words/${card.dataset.id}/like`, { method: "POST" });
+                await api(`/api/words/${card.dataset.id}/like`, {
+                    method: "POST",
+                });
                 const w = await api(`/api/words/${card.dataset.id}`);
                 const tmp = document.createElement("div");
                 tmp.innerHTML = wordCard(w);
                 card.replaceWith(tmp.firstElementChild);
-            } catch (err) { toast(err.message, "error"); }
-        })
+            } catch (err) {
+                toast(err.message, "error");
+            }
+        }),
     );
 
     $$("[data-follow]", root).forEach((btn) =>
@@ -636,14 +737,16 @@ export function bindCards(root) {
             const following = btn.textContent.trim() === "Following";
             await api(
                 `/api/users/${encodeURIComponent(user)}/${following ? "unfollow" : "follow"}`,
-                { method: "POST" }
+                { method: "POST" },
             );
-            boot();
-        })
+            bootRefresh();
+        }),
     );
 
     $$("[data-goto]", root).forEach((el) =>
-        el.addEventListener("click", () => { location.hash = el.dataset.goto; })
+        el.addEventListener("click", () => {
+            location.hash = el.dataset.goto;
+        }),
     );
 
     $$("[data-collect]", root).forEach((btn) =>
@@ -652,13 +755,24 @@ export function bindCards(root) {
             const id = btn.closest("[data-id]").dataset.id;
             const cols = await api("/api/collections");
             const names = cols.map((c) => c.name).join(", ");
-            const pick = prompt(`Add to which collection?${names ? "\n\nExisting: " + names : "\n\nCreate a new name:"}`, "");
+            const pick = prompt(
+                `Add to which collection?${names ? "\n\nExisting: " + names : "\n\nCreate a new name:"}`,
+                "",
+            );
             if (!pick) return;
-            let col = cols.find((c) => c.name.toLowerCase() === pick.trim().toLowerCase());
+            let col = cols.find(
+                (c) => c.name.toLowerCase() === pick.trim().toLowerCase(),
+            );
             if (!col)
-                col = await api("/api/collections", { method: "POST", body: { name: pick.trim() } });
-            await api(`/api/collections/${col.id}/words`, { method: "POST", body: { word_id: Number(id) } });
+                col = await api("/api/collections", {
+                    method: "POST",
+                    body: { name: pick.trim() },
+                });
+            await api(`/api/collections/${col.id}/words`, {
+                method: "POST",
+                body: { word_id: Number(id) },
+            });
             toast(`Added to "${col.name}"`);
-        })
+        }),
     );
 }

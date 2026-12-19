@@ -1,13 +1,18 @@
 /* ---------- VANI · router & boot ---------- */
 import { api, state, refreshMe } from "./api.js";
 import {
-    viewAuth, viewFeed, viewExplore, viewWord,
-    viewSubmit, viewProfile, viewCollections,
-    viewAbout, viewSettings, viewAdmin
+    viewAuth,
+    viewFeed,
+    viewExplore,
+    viewWord,
+    viewSubmit,
+    viewProfile,
+    viewCollections,
+    viewAbout,
+    viewSettings,
+    viewAdmin,
 } from "./views.js";
-import {
-    $, topbar, tabbar
-} from "./ui.js";
+import { $, topbar } from "./ui.js";
 
 export function boot() {
     refreshMe().then((me) => {
@@ -39,24 +44,33 @@ function route() {
 
     switch (view) {
         case "feed":
-            viewFeed(); break;
+            viewFeed();
+            break;
         case "explore":
-            viewExplore(params); break;
+            viewExplore(params);
+            break;
         case "submit":
-            viewSubmit(); break;
+            viewSubmit();
+            break;
         case "word":
-            viewWord(params); break;
+            viewWord(params);
+            break;
         case "collections":
-            viewCollections(); break;
+            viewCollections();
+            break;
         case "about":
-            viewAbout(); break;
+            viewAbout();
+            break;
         case "settings":
-            viewSettings(); break;
+            viewSettings();
+            break;
         case "admin":
-            viewAdmin(); break;
+            viewAdmin();
+            break;
         case "auth":
         case "login":
-            viewAuth(); break;
+            viewAuth();
+            break;
         default:
             if (view.startsWith("@")) {
                 viewProfile(params);
@@ -93,12 +107,17 @@ function tabbarHtml(active) {
 
     return `
     <nav class="tabbar" aria-label="Primary">
-        ${items.map(([name, href, glyph, label]) =>
-            `<a href="${href}" aria-current="${active === name ? "page" : "false"}">
+        ${items
+            .map(
+                ([name, href, glyph, label]) =>
+                    `<a href="${href}" aria-current="${active === name ? "page" : "false"}">
                 <span>${glyph}</span>${label}
-            </a>`).join("")}
+            </a>`,
+            )
+            .join("")}
     </nav>`;
 }
 
 window.addEventListener("hashchange", route);
+window.addEventListener("vani:refresh", route);
 boot();
