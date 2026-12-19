@@ -5,7 +5,6 @@ pyinstaller ^
   --name VANI ^
   --onefile ^
   --windowed ^
-  --icon assets\icon-512.svg ^
   --add-data "static;static" ^
   --add-data "assets;assets" ^
   --hidden-import fastapi ^
