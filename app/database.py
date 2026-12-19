@@ -1,7 +1,7 @@
 """SQLite database setup and connection helpers.
 
 VANI uses a single SQLite file so it runs with zero external dependencies —
-no PostgreSQL, no MySQL, nocloud hosting required.
+no PostgreSQL, no MySQL, no cloud hosting required.
 """
 import sqlite3
 import threading
@@ -13,18 +13,30 @@ _local = threading.local()
 
 
 def get_connection() -> sqlite3.Connection:
-    """Return a thread-local SQLite connection (row-access by column name)."""
-    if not hasattr(_local, "con"):
-        _local.con = sqlite3.connect(str(config.DB_PATH))
-        _local.con.row_factory = sqlite3.Row
-        _local.con.execute("PRAGMA journal_mode=WAL")
-        _local.con.execute("PRAGMA foreign_keys=ON")
-    return _local.con
+    """Return a thread-local SQLite connection (row-access by column name).
+
+    SQLite connections are cheap in a single-process app. We cache per-thread
+    to avoid re-opening on every request. If the cached connection is closed
+    (e.g. after an error), transparently replace it.
+    """
+    con = getattr(_local, "con", None)
+    if con is None or con.closed:
+        con = sqlite3.connect(str(config.DB_PATH))
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA foreign_keys=ON")
+        _local.con = con
+    return con
 
 
 @contextmanager
 def db():
-    """Yield a connection and auto-commit / rollback."""
+    """Yield a connection. Auto-commit on success, auto-rollback on error.
+
+    We deliberately do NOT close the connection here — SQLite connections are
+    thread-local, cached, and reused. Closing would mean reopening+setting
+    pragmas on the next call, which is wasteful and caused startup failures.
+    """
     con = get_connection()
     try:
         yield con
@@ -32,8 +44,6 @@ def db():
     except Exception:
         con.rollback()
         raise
-    finally:
-        con.close()
 
 
 SCHEMA = """
@@ -44,24 +54,24 @@ CREATE TABLE IF NOT EXISTS users (
     salt        TEXT NOT NULL,
     display_name TEXT,
     bio         TEXT DEFAULT '',
-    kind        TEXT DEFAULT 'member',     -- member | elder | institution | researcher | moderator
-    supporter   TEXT DEFAULT '',           -- friend | sustainer | patron
+    kind        TEXT DEFAULT 'member',
+    supporter   TEXT DEFAULT '',
     script      TEXT DEFAULT 'latin',
-    avatar      TEXT,                      -- filename inside data/avatars/
+    avatar      TEXT,
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS words (
     id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id         INTEGER NOT NULL references users(id),
+    user_id         INTEGER NOT NULL REFERENCES users(id),
     native_word     TEXT NOT NULL,
-    script          TEXT DEFAULT 'latin',   -- writing system code from config.SCRIPTS
+    script          TEXT DEFAULT 'latin',
     transliteration TEXT NOT NULL,
     meaning_native  TEXT DEFAULT '',
     meaning_english TEXT NOT NULL,
     origin_note     TEXT DEFAULT '',
     usage_context   TEXT DEFAULT '',
-    native_script   TEXT DEFAULT '',        -- word written in its own script
+    native_script   TEXT DEFAULT '',
     language        TEXT DEFAULT '',
     region          TEXT DEFAULT '',
     tags            TEXT DEFAULT '',
@@ -72,56 +82,56 @@ CREATE TABLE IF NOT EXISTS words (
 );
 
 CREATE TABLE IF NOT EXISTS votes (
-    word_id   INTEGER NOT NULL references words(id),
-    user_id   INTEGER NOT NULL references users(id),
-    value     INTEGER NOT NULL,             -- -1 | 1
+    word_id   INTEGER NOT NULL REFERENCES words(id),
+    user_id   INTEGER NOT NULL REFERENCES users(id),
+    value     INTEGER NOT NULL,
     PRIMARY KEY (word_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS likes (
-    word_id   INTEGER NOT NULL references words(id),
-    user_id   INTEGER NOT NULL references users(id),
+    word_id   INTEGER NOT NULL REFERENCES words(id),
+    user_id   INTEGER NOT NULL REFERENCES users(id),
     PRIMARY KEY (word_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS follows (
-    follower_id INTEGER NOT NULL references users(id),
-    followee_id INTEGER NOT NULL references users(id),
+    follower_id INTEGER NOT NULL REFERENCES users(id),
+    followee_id INTEGER NOT NULL REFERENCES users(id),
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (follower_id, followee_id)
 );
 
 CREATE TABLE IF NOT EXISTS memories (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    word_id    INTEGER NOT NULL references words(id),
-    user_id    INTEGER NOT NULL references users(id),
+    word_id    INTEGER NOT NULL REFERENCES words(id),
+    user_id    INTEGER NOT NULL REFERENCES users(id),
     text       TEXT NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS collections (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id     INTEGER NOT NULL references users(id),
+    user_id     INTEGER NOT NULL REFERENCES users(id),
     name        TEXT NOT NULL,
     description TEXT DEFAULT '',
     created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS collection_words (
-    collection_id INTEGER NOT NULL references collections(id),
-    word_id       INTEGER NOT NULL references words(id),
+    collection_id INTEGER NOT NULL REFERENCES collections(id),
+    word_id       INTEGER NOT NULL REFERENCES words(id),
     PRIMARY KEY (collection_id, word_id)
 );
 
 CREATE TABLE IF NOT EXISTS sessions (
     token      TEXT PRIMARY KEY,
-    user_id    INTEGER NOT NULL references users(id),
+    user_id    INTEGER NOT NULL REFERENCES users(id),
     expires_at DATETIME NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS word_of_the_day (
     day     TEXT PRIMARY KEY,
-    word_id INTEGER NOT NULL references words(id)
+    word_id INTEGER NOT NULL REFERENCES words(id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_words_user ON words(user_id);
@@ -140,5 +150,6 @@ def init_db():
     """Create tables and indexes if they don't exist."""
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     config.AVATARS_DIR.mkdir(parents=True, exist_ok=True)
-    with db() as con:
-        con.executescript(SCHEMA)
+    con = get_connection()
+    con.executescript(SCHEMA)
+    con.commit()
