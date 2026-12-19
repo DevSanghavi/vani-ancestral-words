@@ -2,6 +2,7 @@
 Entry point:  python console_script.py   or   python -m app.main
 """
 import sys
+import webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -12,6 +13,8 @@ from app.main import app, config  # noqa: E402
 
 if __name__ == "__main__":
     import uvicorn
+    import threading
+    import time
 
     print("=" * 54)
     print("  VANI  ·  Voices of the Ancestors")
@@ -19,6 +22,13 @@ if __name__ == "__main__":
     print(f"  Data → {config.DATA_DIR}")
     print("  Stop with Ctrl + C")
     print("=" * 54, flush=True)
+
+    # Auto-open browser (critical for windowed .exe where no console URL is visible)
+    def _open_browser():
+        time.sleep(1.5)  # wait for server to start
+        webbrowser.open(f"http://127.0.0.1:{config.PORT}")
+
+    threading.Thread(target=_open_browser, daemon=True).start()
 
     # CRITICAL FIX: When PyInstaller bundles this as a windowed .exe on
     # Windows, sys.stderr becomes None. uvicorn's default logging config
