@@ -28,6 +28,25 @@ function route() {
     const parts = path.split("/").filter(Boolean);
     const view = parts[0] || "feed";
 
+    // Auth gate — protected views require a logged-in user
+    const protectedViews = [
+        "feed",
+        "explore",
+        "submit",
+        "word",
+        "collections",
+        "settings",
+        "admin",
+    ];
+    if (!state.me && protectedViews.includes(view)) {
+        viewAuth();
+        return;
+    }
+    if (state.me && (view === "auth" || view === "login")) {
+        location.hash = "#/feed";
+        return;
+    }
+
     // topbar
     if (view === "auth" || view === "login") {
         $("#topbar").innerHTML = "";

@@ -116,7 +116,13 @@ export async function viewFeed() {
     );
 
     async function load() {
-        const words = await api(`/api/feed?sort=${sort}&limit=30`);
+        let words;
+        try {
+            words = await api(`/api/feed?sort=${sort}&limit=30`);
+        } catch (e) {
+            viewAuth();
+            return;
+        }
         const list = $("#feedList");
         if (!words.length) {
             list.innerHTML = `
