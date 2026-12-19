@@ -15,34 +15,42 @@ _local = threading.local()
 def get_connection() -> sqlite3.Connection:
     """Return a thread-local SQLite connection (row-access by column name).
 
-    SQLite connections are cheap in a single-process app. We cache per-thread
-    to avoid re-opening on every request. If the cached connection is closed
-    (e.g. after an error), transparently replace it.
+    The connection is cached per-thread. If a previous operation left it in
+    a bad state (e.g. after an error caused a rollback on a closed
+    connection), transparently recreate it.
     """
     con = getattr(_local, "con", None)
-    if con is None or con.closed:
-        con = sqlite3.connect(str(config.DB_PATH))
-        con.row_factory = sqlite3.Row
-        con.execute("PRAGMA journal_mode=WAL")
-        con.execute("PRAGMA foreign_keys=ON")
-        _local.con = con
+    if con is not None:
+        try:
+            # Lightweight health-check — if this raises, the conn is stale
+            con.execute("SELECT 1")
+            return con
+        except sqlite3.Error:
+            try:
+                con.close()
+            except Exception:
+                pass
+
+    con = sqlite3.connect(str(config.DB_PATH))
+    con.row_factory = sqlite3.Row
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA foreign_keys=ON")
+    _local.con = con
     return con
 
 
 @contextmanager
 def db():
-    """Yield a connection. Auto-commit on success, auto-rollback on error.
-
-    We deliberately do NOT close the connection here — SQLite connections are
-    thread-local, cached, and reused. Closing would mean reopening+setting
-    pragmas on the next call, which is wasteful and caused startup failures.
-    """
+    """Yield a connection. Auto-commit on success, auto-rollback on error."""
     con = get_connection()
     try:
         yield con
         con.commit()
     except Exception:
-        con.rollback()
+        try:
+            con.rollback()
+        except sqlite3.Error:
+            pass
         raise
 
 
