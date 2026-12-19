@@ -1,0 +1,33 @@
+# VANI — Voices of the Ancestors
+# Git ignore for Python + data + build artifacts
+
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+.env
+.env.local
+
+# SQLite data
+data/
+*.db
+*.db-shm
+*.db-wal
+
+# Build dist
+dist/
+build/
+*.spec
+*.exe
+*.msi
+
+# Node / frontend (if ever)
+node_modules/
+.next/
+dist-frontend/
+
+# OS generated
+.DS_Store
+Thumbs.db

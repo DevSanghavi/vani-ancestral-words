@@ -1,0 +1,31 @@
+/*
+  VANI · Typography
+  Display  → Fraunces  (engraved copper-plate feel)
+  UI       → Karla     (warm grotesque, readable on cheap Android phones)
+  Scripts  → real text faces, loaded per writing system
+*/
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Karla:ital,wght@0,300..800;1,300..800&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Tiro+Devanagari+Hindi:ital@0;1&family=Mukta:wght@300;400;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Noto+Serif+Tamil:wght@400;700&family=Noto+Serif+Telugu:wght@400;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@400;700&family=Noto+Serif+Gujarati:wght@400;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Noto+Serif+Gurmukhi:wght@400;700&family=Noto+Serif+Oriya:wght@400;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+Malayalam:wght@400;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Noto+Serif+Kannada:wght@400;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Noto+Serif+Georgian:wght@400;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Noto+Serif+Armenian:wght@400;700&display=swap");
+
+:root {
+  --f-display: "Fraunces", "Tiro Devanagari Hindi", Georgia, "Times New Roman", serif;
+  --f-ui: "Karla", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-hindi: "Tiro Devanagari Hindi", "Mukta", serif;
+  --f-tamil: "Noto Serif Tamil", serif;
+  --f-telugu: "Noto Serif Telugu", serif;
+  --f-kannada: "Noto Serif Kannada", serif;
+  --f-bengali: "Noto Serif Bengali", serif;
+  --f-gurmukhi: "Noto Serif Gurmukhi", serif;
+  --f-odia: "Noto Serif Odia", serif;
+  --f-malayalam: "Noto Sans Malayalam", serif;
+  --f-arabic: "Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", serif;
+  --f-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
