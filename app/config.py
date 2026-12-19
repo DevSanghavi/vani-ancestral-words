@@ -13,9 +13,14 @@ def _project_root() -> Path:
 
 ROOT = _project_root()
 
+# When PyInstaller bundles the app as a one-file .exe, static assets are
+# extracted to a temp folder referenced by sys._MEIPASS. We serve from there
+# so the .exe finds its CSS/JS/icons even though no files sit next to it.
+_BUNDLE = getattr(sys, "_MEIPASS", str(ROOT))
+
 DATA_DIR = Path(os.environ.get("VANI_DATA_DIR", ROOT / "data"))
-STATIC_DIR = ROOT / "static"
-ASSETS_DIR = ROOT / "assets"
+STATIC_DIR = Path(_BUNDLE) / "static"
+ASSETS_DIR = Path(_BUNDLE) / "assets"
 
 DB_PATH = DATA_DIR / "vani.db"
 AVATARS_DIR = DATA_DIR / "avatars"
